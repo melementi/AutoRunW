@@ -1,19 +1,24 @@
 # AutoRun W
 
-Auto-hold W keyboard hook for Windows. Press Enter in the window to get ready, then F10 (the play key) to start/resume, End to stop.
+![AutoRun W window](docs/screenshot.png)
 
-## Install on a new computer
+Holds the W key down for you, so you can auto-run in games on Windows.
 
-1. Copy `AutoRunW-Setup.zip` to the computer. Right-click it and choose Extract All.
-2. Double-click `Install-AutoRunW.bat` in the extracted folder. If Windows shows a security prompt, click More info > Run anyway.
-3. Start it from the "AutoRun W" shortcut on the desktop.
+## Install
 
-To change the play key or turn sound on/off, press K or S in the AutoRun W window before pressing Enter. The choice is saved for next time.
+1. Download `AutoRunW-Setup.zip`, right-click it and choose **Extract All**.
+2. Double-click `Install-AutoRunW.bat`. If Windows warns you, click **More info > Run anyway**.
+3. Open **AutoRun W** from your desktop.
 
-The installer copies `AutoRun.ps1` and the icon to `%USERPROFILE%\AutoRunW` and creates the desktop shortcut. To uninstall, delete that folder and the shortcut.
+## Use
 
-## Rebuild the setup zip
+- **Enter**: get ready (nothing happens yet).
+- **F10**: start holding W.
+- **W**: pause.
+- **End**: quit.
 
-```powershell
-Compress-Archive AutoRun.ps1, AutoRunW.ico, Install-AutoRunW.bat, Install-AutoRunW.ps1 AutoRunW-Setup.zip -Force
-```
+Press **K** (change play key) or **S** (sound on/off) before pressing Enter. Your choice is saved.
+
+## Uninstall
+
+Delete the `AutoRunW` folder in your user folder and the desktop shortcut.

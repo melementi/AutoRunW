@@ -4,25 +4,32 @@ $Sound    = $false   # $true = beep on play/pause, $false = silent
 # ===========================================
 $m = New-Object System.Threading.Mutex($false, 'Local\AutoRunW')
 if (-not $m.WaitOne(0)) { exit }
-Add-Type -TypeDefinition @'
+$src = @'
 using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 public static class AutoW {
     delegate IntPtr HookProc(int n, IntPtr w, IntPtr l);
+    delegate bool CtrlHandler(int type);
+    [StructLayout(LayoutKind.Sequential)]
+    struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
     static HookProc proc = Callback;
+    static CtrlHandler onClose = OnClose;
     static IntPtr hook;
-    static bool holding;
+    static volatile bool holding;
     public static int StartVk = 0x79;
     public static bool Sound = true;
     [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr mod, uint tid);
     [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern int GetMessage(out IntPtr msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
     [DllImport("user32.dll")] static extern void PostQuitMessage(int code);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+    [DllImport("kernel32.dll")] static extern bool SetConsoleCtrlHandler(CtrlHandler h, bool add);
+    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    static bool OnClose(int type) { if (holding) { holding = false; Release(); } return false; }
     static void Beep(int hz) { if (!Sound) return; ThreadPool.QueueUserWorkItem(_ => Console.Beep(hz, 100)); }
     static void Press() { keybd_event(0x57, 0x11, 8, UIntPtr.Zero); }
     static void Release() { keybd_event(0x57, 0x11, 10, UIntPtr.Zero); }
@@ -43,16 +50,31 @@ public static class AutoW {
         }
         return CallNextHookEx(hook, n, w, l);
     }
-    public static void Run() {
-        hook = SetWindowsHookEx(13, proc, GetModuleHandle(Process.GetCurrentProcess().MainModule.ModuleName), 0);
-        IntPtr msg;
+    public static bool Run() {
+        hook = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0);
+        if (hook == IntPtr.Zero) return false;
+        SetConsoleCtrlHandler(onClose, true);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1));
+        MSG msg;
         while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) { }
         UnhookWindowsHookEx(hook);
         if (holding) Release();
+        return true;
     }
 }
 '@
-Add-Type -AssemblyName System.Windows.Forms
+# Compile once and reuse the DLL; csc.exe only runs again when the C# above changes.
+$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($src))).Replace('-', '').Substring(0, 12)
+$dll = Join-Path $PSScriptRoot "AutoW-$hash.dll"
+try {
+    if (-not (Test-Path $dll)) {
+        Get-ChildItem $PSScriptRoot -Filter 'AutoW-*.dll' | Remove-Item -ErrorAction SilentlyContinue
+        Add-Type -TypeDefinition $src -OutputAssembly $dll
+    }
+    Add-Type -Path $dll
+} catch { Add-Type -TypeDefinition $src }
 
 function Save-Setting([string]$pattern, [string]$value) {
     $text = [IO.File]::ReadAllText($PSCommandPath)
@@ -82,8 +104,8 @@ function Show-Screen {
     Write-Host ''
 }
 
-try { $k = [Enum]::Parse([System.Windows.Forms.Keys], $StartKey, $true) } catch { Write-Host "Unknown StartKey '$StartKey'. Use a key name like F9, Home, Q." -ForegroundColor Red; Start-Sleep 8; exit }
-if ($k -in 'W','End') { Write-Host "StartKey cannot be $k." -ForegroundColor Red; Start-Sleep 8; exit }
+try { $k = [Enum]::Parse([ConsoleKey], $StartKey, $true) } catch { Write-Host "Unknown StartKey '$StartKey'. Use a key name like F9, Home, Q." -ForegroundColor Red; Start-Sleep 8; exit }
+if ($k -in 'W','End','Enter') { Write-Host "StartKey cannot be $k." -ForegroundColor Red; Start-Sleep 8; exit }
 
 Show-Screen
 while ($true) {
@@ -97,8 +119,8 @@ while ($true) {
             $n = [Console]::ReadKey($true).Key
             if ($n -eq 'Escape') { break }
             if ([int]$n -eq 0) { continue }
-            $nk = [System.Windows.Forms.Keys][int]$n
-            if ($nk -in 'W','End') { Write-Host "  $nk cannot be the play key. Try another (Esc to cancel)." -ForegroundColor Red; continue }
+            $nk = $n
+            if ($nk -in 'W','End','Enter') { Write-Host "  $nk cannot be the play key. Try another (Esc to cancel)." -ForegroundColor Red; continue }
             $k = $nk
             $StartKey = "$nk"
             Save-Setting "^\`$StartKey\s*=\s*'[^']*'" "`$StartKey = '$StartKey'"
@@ -116,4 +138,4 @@ Write-Host "  Ready. Press $StartKey in your game to start running. Press End to
 
 [AutoW]::StartVk = [int]$k
 [AutoW]::Sound = [bool]$Sound
-[AutoW]::Run()
+if (-not [AutoW]::Run()) { Write-Host '  Could not install the keyboard hook. Restart AutoRun W.' -ForegroundColor Red; Start-Sleep 8 }
