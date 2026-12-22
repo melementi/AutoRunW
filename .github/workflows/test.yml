@@ -1,0 +1,114 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell   # Windows PowerShell 5.1, what every PC has
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the tests read the v1 script from history
+
+      - name: Build
+        run: |
+          .\AutoRun.ps1 -BuildOnly
+          if (-not (Test-Path .\AutoRunW.exe)) { throw 'No exe' }
+
+      - name: Unit tests
+        run: |
+          $csc = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+          $sources = @(Get-ChildItem src -Filter *.cs | ForEach-Object { $_.FullName })
+          foreach ($name in 'EngineTests', 'ViewTests') {
+            $out = Join-Path $env:RUNNER_TEMP "$name.exe"
+            & $csc /nologo /target:exe "/main:AutoRunW.$name" "/out:$out" "tests\$name.cs" $sources
+            if ($LASTEXITCODE -ne 0) { throw "$name did not compile" }
+            & $out
+            if ($LASTEXITCODE -ne 0) { throw "$name failed" }
+          }
+
+      - name: Installer
+        run: |
+          function Install([string]$folder) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-AutoRunW.ps1 -Quiet -NoShortcut -Destination $folder
+            if ($LASTEXITCODE -ne 0) { throw "Installer failed ($LASTEXITCODE)" }
+            if (-not (Test-Path "$folder\AutoRunW.exe")) { throw 'Installer did not build the exe' }
+          }
+          function Expect([bool]$ok, [string]$what) { if (-not $ok) { throw "Not true: $what" } }
+
+          $fresh = Join-Path $env:RUNNER_TEMP 'fresh install'
+          Install $fresh
+          Expect (-not (Test-Path "$fresh\settings.ini")) 'a fresh install has no settings.ini'
+
+          # Upgrade from the real v1 script with its two settings edited.
+          $old = Join-Path $env:RUNNER_TEMP 'upgrade'
+          New-Item -ItemType Directory -Force "$old\src" | Out-Null
+          cmd /c "git show 22c5996:AutoRun.ps1 > `"$old\AutoRun.ps1`""
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the v1 script' }
+          $text = [IO.File]::ReadAllText("$old\AutoRun.ps1")
+          $text = $text.Replace("`$StartKey = 'F10'", "`$StartKey = 'F9'").Replace('$Sound    = $false', '$Sound    = $true')
+          [IO.File]::WriteAllText("$old\AutoRun.ps1", $text)
+          Set-Content "$old\AutoW-0123456789ab.dll" 'old'
+          Set-Content "$old\src\Gone.cs" 'stale'
+          Install $old
+          $ini = Get-Content "$old\settings.ini"
+          Expect ($ini -contains 'PlayKey=F9') 'play key migrated'
+          Expect ($ini -contains 'Sound=on') 'sound migrated'
+          Expect (-not (Test-Path "$old\AutoW-0123456789ab.dll")) 'old dll removed'
+          Expect (-not (Test-Path "$old\src\Gone.cs")) 'stale source removed'
+
+          Set-Content "$old\settings.ini" 'PlayKey=F8'
+          Install $old
+          Expect ((Get-Content "$old\settings.ini") -eq 'PlayKey=F8') 'existing settings.ini kept'
+
+          # A build that fails must leave the working exe in place.
+          $before = (Get-FileHash "$old\AutoRunW.exe").Hash
+          Set-Content "$old\src\Broken.cs" 'this is not C#'
+          $failed = $false
+          try { & "$old\AutoRun.ps1" -BuildOnly -Rebuild } catch { $failed = $true; Write-Host $_.Exception.Message }
+          Expect $failed 'broken source fails the build'
+          Expect ((Get-FileHash "$old\AutoRunW.exe").Hash -eq $before) 'exe kept after a failed build'
+
+          # Default location and desktop shortcut.
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-AutoRunW.ps1 -Quiet
+          if ($LASTEXITCODE -ne 0) { throw 'Default install failed' }
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AutoRun W.lnk'
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
+          Expect ($target -eq "$env:USERPROFILE\AutoRunW\AutoRunW.exe") "shortcut points at the exe, not $target"
+
+      - name: End to end
+        run: .\tests\EndToEnd.ps1 -Shots "$env:RUNNER_TEMP\shots"
+        timeout-minutes: 3
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Package
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'package'
+          New-Item -ItemType Directory -Force "$stage\src" | Out-Null
+          Copy-Item Install-AutoRunW.bat, Install-AutoRunW.ps1, AutoRun.ps1, AutoRunW.ico, README.md, LICENSE $stage
+          Copy-Item src\*.cs "$stage\src"
+          # tar writes forward slashes in the zip; Compress-Archive in 5.1 does not.
+          tar.exe -a -c -f AutoRunW-Setup.zip -C $stage Install-AutoRunW.bat Install-AutoRunW.ps1 AutoRun.ps1 AutoRunW.ico README.md LICENSE src
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the zip' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AutoRunW-Setup
+          path: AutoRunW-Setup.zip

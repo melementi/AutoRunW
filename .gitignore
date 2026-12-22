@@ -1,2 +1,6 @@
-AutoW-*.dll
+*.exe
+*.dll
 *.zip
+build.tmp/
+settings.ini
+shots/
