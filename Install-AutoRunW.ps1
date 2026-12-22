@@ -27,7 +27,7 @@ function Copy-OldSettings([string]$folder) {
     if ((Test-Path -LiteralPath $ini) -or -not (Test-Path -LiteralPath $old)) { return }
     $text = [IO.File]::ReadAllText($old)
     $lines = @()
-    if ($text -match "(?m)^\`$StartKey\s*=\s*'([^']+)'") { $lines += 'PlayKey=' + $Matches[1] }
+    if ($text -match "(?m)^\`$StartKey\s*=\s*['`"]([^'`"]+)['`"]") { $lines += 'PlayKey=' + $Matches[1] }
     if ($text -match '(?m)^\$Sound\s*=\s*\$(true|false)') {
         if ($Matches[1] -eq 'true') { $lines += 'Sound=on' } else { $lines += 'Sound=off' }
     }

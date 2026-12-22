@@ -46,9 +46,13 @@ namespace AutoRunW {
             uint inMode, outMode;
             input = GetStdHandle(-10);
             output = GetStdHandle(-11);
+            if (!GetConsoleMode(input, out inMode) || !GetConsoleMode(output, out outMode)) {
+                Console.WriteLine("AutoRun W needs its own console window.");
+                return;
+            }
             // 7 = processed output, wrap at the end of the line, VT codes
-            if (!GetConsoleMode(input, out inMode) || !GetConsoleMode(output, out outMode) || !SetConsoleMode(output, 7)) {
-                Console.WriteLine("AutoRun W needs a normal console window on Windows 10 or newer.");
+            if (!SetConsoleMode(output, 7)) {
+                Program.Tell("This window cannot show AutoRun W. Right-click its title bar, choose Properties, untick \"Use legacy console\" and start it again.", true);
                 return;
             }
             settings = model.Settings = s;

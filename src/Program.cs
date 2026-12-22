@@ -49,13 +49,15 @@ namespace AutoRunW {
                 Tui.Run(settings, path);
                 return 0;
             } catch (Exception e) { // caught, because Windows skips the finally blocks of a crash
-                MessageBox(IntPtr.Zero, "AutoRun W has to close. " + e.Message, Title, 0x10);
+                Tell("AutoRun W has to close. " + e.Message, true);
                 return 1;
             } finally {
                 Runner.Shutdown();
                 if (single != null) single.Close();
             }
         }
+
+        internal static void Tell(string text, bool isError) { MessageBox(IntPtr.Zero, text, Title, isError ? 0x10u : 0x40u); }
 
         static void ShowOther() {
             // A shortcut names this window after itself; rename it so that the search cannot find it.
@@ -64,7 +66,7 @@ namespace AutoRunW {
             IntPtr other = FindWindow(null, Title);
             if (other == IntPtr.Zero) other = FindWindow(null, "Administrator: " + Title);
             if (other == IntPtr.Zero || other == GetConsoleWindow()) {
-                MessageBox(IntPtr.Zero, "AutoRun W is already open.", Title, 0x40);
+                Tell("AutoRun W is already open.", false);
                 return;
             }
             if (IsIconic(other)) ShowWindow(other, 9);

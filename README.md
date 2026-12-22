@@ -35,7 +35,7 @@ Click anything in the window to change it, or use the arrow keys and Enter. Chan
 ## Problems
 
 - **Nothing happens in the game:** if the game runs as administrator, AutoRun W must too. Right-click its shortcut and choose **Run as administrator**.
-- **W stays down** after ending the program in Task Manager: tap W once.
+- **W stays down** after the lock screen, an administrator window or ending the program in Task Manager: tap W once.
 
 ## Uninstall
 

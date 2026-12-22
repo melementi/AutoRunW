@@ -56,7 +56,7 @@ jobs:
           cmd /c "git show 22c5996:AutoRun.ps1 > `"$old\AutoRun.ps1`""
           if ($LASTEXITCODE -ne 0) { throw 'Could not read the v1 script' }
           $text = [IO.File]::ReadAllText("$old\AutoRun.ps1")
-          $text = $text.Replace("`$StartKey = 'F10'", "`$StartKey = 'F9'").Replace('$Sound    = $false', '$Sound    = $true')
+          $text = $text.Replace("`$StartKey = 'F10'", "`$StartKey = `"F9`"").Replace('$Sound    = $false', '$Sound    = $true')
           [IO.File]::WriteAllText("$old\AutoRun.ps1", $text)
           Set-Content "$old\AutoW-0123456789ab.dll" 'old'
           Set-Content "$old\src\Gone.cs" 'stale'
