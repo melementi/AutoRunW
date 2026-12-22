@@ -69,6 +69,14 @@ namespace AutoRunW {
             Same("no release, the user holds it", "", Sent(e));
             Same("W up passes", Effect.None, Up(e, W));
 
+            foreach (int vk in new[] { F10, End }) {
+                e = Ready(new Settings(), false);
+                Same("held since before Start " + vk, Effect.None, e.OnKey(vk, true, true));
+                Same("its release passes " + vk, Effect.None, Up(e, vk));
+                Same("no run and no quit " + vk, RunState.Ready, e.State);
+            }
+
+            e = Ready(s, false);
             s.Sound = false;
             e.Apply(s, false);
             Check("silent when sound is off", !Has(Down(e, F10), Effect.BeepHigh));
@@ -292,6 +300,8 @@ namespace AutoRunW {
                     else if (what == 18) { log += " rebind"; s.HoldKey = s.HoldKey == W ? E : W; e.Apply(s, down[s.HoldKey]); }
                     Deliver(e, down);
                     hooked = e.NeedsHook;
+                    foreach (int k in new[] { F10, End, 0x41 })
+                        if (down[k] && !finger[k]) { Check("random play, key " + k.ToString("X2") + " is stuck after" + log, false); return; }
                     foreach (int k in new[] { W, E }) {
                         bool want = seen[k] || (e.State == RunState.Running && s.HoldKey == k);
                         if (down[k] != want) { Check("random play, key " + k.ToString("X2") + " should be " + want + " after" + log, false); return; }
@@ -322,6 +332,8 @@ namespace AutoRunW {
                 Check("same key twice resets the keys", b.PlayKey == F10 && b.HoldKey == W && b.QuitKey == End);
                 b = Read(path, "PlayKey=Shift", "HoldKey=LeftShift");
                 Check("Shift and LeftShift are the same key", b.PlayKey == F10 && b.HoldKey == W);
+                b = Read(path, "PlayKey=Ctrl", "HoldKey=Shift", "QuitKey=Alt");
+                Check("plain modifiers become the left ones", b.PlayKey == 0xA2 && b.HoldKey == LShift && b.QuitKey == 0xA4);
                 b = Read(path, "PlayKey=RightShift", "HoldKey=LeftShift");
                 Check("left and right shift are two keys", b.PlayKey == RShift && b.HoldKey == LShift);
 

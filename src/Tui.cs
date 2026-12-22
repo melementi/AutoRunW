@@ -140,7 +140,7 @@ namespace AutoRunW {
             // The key held for the user, and his own game keys, also arrive here when this window is in front.
             // bound: the same key, but numpad keys keep their name when NumLock is off.
             if (Runner.State != RunState.Off && (Keys.Same(settings.HoldKey, bound) || Keys.Same(settings.PlayKey, bound) || Keys.Same(settings.QuitKey, bound))) return;
-            if (vk == 'C' && (state & 0x0C) != 0) { quit = true; return; }
+            if (vk == 'C' && (state & 0x0C) != 0 && (state & 3) == 0) { quit = true; return; } // Alt: AltGr+C is a letter
             if (model.Capturing != Item.None) { if (vk == 0x1B) StopCapture(); return; } // the hook reports the key
             bool shift = (state & 0x10) != 0;
             switch (vk) {
@@ -213,7 +213,7 @@ namespace AutoRunW {
                 if (i != item && Keys.Same(View.KeyOf(i, settings), vk)) why = Keys.Display(vk) + " is already used by " + View.Name(i);
             if (why != null) {
                 Say(why + ". Press another key.", true);
-                Runner.BeginCapture(vk);
+                Runner.BeginCapture(0); // Runner itself waits until the refused key is let go
                 return;
             }
             model.Capturing = Item.None;

@@ -15,7 +15,7 @@ using System.Threading;
 static class Driver {
     const int W = 0x57, F9 = 0x78, F10 = 0x79, End = 0x23, Enter = 0x0D, Escape = 0x1B;
     // A settings row is its name, a wide gap, then the value.
-    const string PlayRow = @"\bPlay\s{3,}", SoundRow = @"\bSound\s{3,}";
+    const string PlayRow = @"\bPlay\s{3,}", SoundRow = @"\bSound\s{3,}", QuitRow = @"\bQuit\s{3,}";
 
     [StructLayout(LayoutKind.Sequential)] struct COORD { public short X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct SMALL_RECT { public short Left, Top, Right, Bottom; }
@@ -131,6 +131,26 @@ static class Driver {
         Wait(delegate { return Has("RUNNING"); }, "F10 while W is held gives RUNNING");
         KeyUp(W);
         Stays(delegate { return IsDown(W) && Has("RUNNING"); }, 500, "W stays down after the user lets go");
+
+        Bind(QuitRow, W);
+        Wait(delegate { return Has("already used"); }, "binding Quit to W is refused");
+        Tap(W);
+        Stays(delegate { return IsDown(W) && Has("RUNNING"); }, 500, "refused twice, still running");
+        Tap(Escape);
+        Wait(delegate { return !Has("Press a key"); }, "Esc cancels");
+
+        Click(@"STOP");
+        Wait(delegate { return Has("START") && !IsDown(W); }, "stopped");
+        KeyDown(F10);
+        Wait(delegate { return IsDown(F10); }, "user holds F10");
+        Click(@"START");
+        WaitText("READY");
+        KeyDown(F10);   // auto-repeat
+        Stays(delegate { return Has("READY") && !IsDown(W); }, 300, "F10 held since before START does not run");
+        KeyUp(F10);
+        Wait(delegate { return !IsDown(F10); }, "F10 is not stuck");
+        Tap(F10);
+        Wait(delegate { return IsDown(W) && Has("RUNNING"); }, "the next F10 runs");
 
         Click(@"STOP");
         Wait(delegate { return !IsDown(W) && Has("START"); }, "STOP releases W");

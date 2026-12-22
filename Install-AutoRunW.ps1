@@ -82,7 +82,7 @@ try {
         $built = $true
     } catch {
         Write-Host $_.Exception.Message -ForegroundColor Yellow
-        Write-Host 'The program could not be built. The shortcut will start it through PowerShell instead.' -ForegroundColor Yellow
+        Write-Host 'AutoRunW.exe could not be built or started. The shortcut will use PowerShell instead.' -ForegroundColor Yellow
         # An exe left from an earlier install no longer matches the new files.
         Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
     }

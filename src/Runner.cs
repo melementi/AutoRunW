@@ -104,7 +104,7 @@ namespace AutoRunW {
             if (engine.NeedsHook && keyHook == IntPtr.Zero) {
                 keyHook = SetWindowsHookEx(13, onKey, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
                 if (keyHook == IntPtr.Zero) {
-                    error = "Windows refused the keyboard hook (error " + Marshal.GetLastWin32Error() + "). Close AutoRun W and start it again.";
+                    error = "Windows refused the keyboard hook (error " + Marshal.GetLastWin32Error() + "). Restart AutoRun W.";
                     engine.Stop();
                     fx |= Effect.Changed;
                 } else error = null;
@@ -130,10 +130,10 @@ namespace AutoRunW {
                 int scan = code < 0 ? 0x200 : Marshal.ReadInt32(data, 4);
                 // Scan codes with 0x200 are Ctrl and Shift events that Windows makes up for AltGr and the numpad.
                 if ((scan & 0x200) == 0 && Marshal.ReadIntPtr(data, 16) != Magic) {
-                    int flags = Marshal.ReadInt32(data, 8), vk = Engine.Normalize(Marshal.ReadInt32(data), scan, (flags & 1) != 0);
+                    int flags = Marshal.ReadInt32(data, 8), raw = Marshal.ReadInt32(data), vk = Engine.Normalize(raw, scan, (flags & 1) != 0);
                     bool down = (flags & 0x80) == 0;   // LLKHF_UP
                     if (down && engine.ShouldCheckHoldKey(vk) && !IsDown(engine.HoldKey)) engine.HoldKeyIsUp();
-                    var fx = engine.OnKey(vk, down, down && engine.Capturing && IsDown(vk));
+                    var fx = engine.OnKey(vk, down, down && IsDown(raw));
                     if ((fx & ~Effect.Swallow) != 0) PostThreadMessage(threadId, MsgWork, (IntPtr)(int)fx, IntPtr.Zero);
                     if ((fx & Effect.Swallow) != 0) return (IntPtr)1;
                 }

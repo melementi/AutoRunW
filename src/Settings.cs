@@ -71,7 +71,9 @@ namespace AutoRunW {
         }
         static void ReadKey(string v, ref int target) {
             int vk;
-            if (Keys.TryParse(v, out vk) && Keys.WhyNotAllowed(vk) == null) target = vk;
+            if (!Keys.TryParse(v, out vk) || Keys.WhyNotAllowed(vk) != null) return;
+            // Plain Shift, Ctrl or Alt (typed by hand) becomes the left one: only one of the two can be pressed and released.
+            target = vk >= 0x10 && vk <= 0x12 ? 0xA0 + (vk - 0x10) * 2 : vk;
         }
     }
 

@@ -79,6 +79,19 @@ jobs:
           Expect $failed 'broken source fails the build'
           Expect ((Get-FileHash "$old\AutoRunW.exe").Hash -eq $before) 'exe kept after a failed build'
 
+          # The .bat opened from inside the zip: Windows unpacks only that file.
+          $alone = Join-Path $env:RUNNER_TEMP 'only the bat'
+          New-Item -ItemType Directory -Force $alone | Out-Null
+          Copy-Item Install-AutoRunW.bat $alone
+          $said = cmd /c "`"$alone\Install-AutoRunW.bat`" < nul" | Out-String
+          Expect ($said -match 'Extract All') "the .bat alone explains itself, it said: $said"
+
+          # An exe that Windows will not run: the launcher compiles and runs the program inside PowerShell.
+          Remove-Item "$old\src\Broken.cs"
+          Set-Content "$old\AutoRunW.exe" 'not a program'
+          $said = cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File `"$old\AutoRun.ps1`" < nul" | Out-String
+          Expect ($said -match 'inside PowerShell' -and $said -match 'needs its own console window') "fallback runs the program, it said: $said"
+
           # Default location and desktop shortcut.
           powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-AutoRunW.ps1 -Quiet
           if ($LASTEXITCODE -ne 0) { throw 'Default install failed' }

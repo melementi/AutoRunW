@@ -31,7 +31,7 @@ namespace AutoRunW {
 
         public Engine(Settings settings) { s = settings.Clone(); }
 
-        // alreadyDown: Windows had this key down before the event. Only looked at while capturing.
+        // alreadyDown: Windows had this key down before the event, so this is auto-repeat of a press that started earlier.
         public Effect OnKey(int vk, bool down, bool alreadyDown) {
             if (vk == 0xE7) return Effect.None;   // VK_PACKET: typed text, not a key
             if (vk == muted) {
@@ -61,6 +61,8 @@ namespace AutoRunW {
                 Captured = muted = vk;
                 return Effect.Swallow | Effect.Work | Effect.Changed | Effect.Captured;
             }
+            bool quit = on && Keys.Same(s.QuitKey, vk);
+            if (alreadyDown && (play || quit)) return Effect.None;   // held since before Start; swallowing its release would leave it stuck
             if (play) {
                 playDown = true;
                 if (State == RunState.Running && s.Toggle) return Effect.Swallow | Pause();
@@ -69,7 +71,7 @@ namespace AutoRunW {
                 State = RunState.Running;
                 return Effect.Swallow | Effect.Work | changed | Beep(Effect.BeepHigh);
             }
-            if (on && Keys.Same(s.QuitKey, vk)) return Effect.Quit | Disarm();
+            if (quit) return Effect.Quit | Disarm();
             if (hold) {
                 heldByUser = true;
                 if (State == RunState.Running) return Pause();
