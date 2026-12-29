@@ -3,7 +3,7 @@
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\AutoRunW.exe'),
     [string]$Shots = (Join-Path $PSScriptRoot '..\shots'),
-    [string]$V1Commit = '22c5996'
+    [string]$V1Commit = 'v1.0.0'
 )
 $ErrorActionPreference = 'Stop'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('autorunw-e2e-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))

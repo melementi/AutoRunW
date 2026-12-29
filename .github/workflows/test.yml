@@ -16,7 +16,7 @@ jobs:
       run:
         shell: powershell   # Windows PowerShell 5.1, what every PC has
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0   # the tests read the v1 script from history
 
@@ -53,7 +53,7 @@ jobs:
           # Upgrade from the real v1 script with its two settings edited.
           $old = Join-Path $env:RUNNER_TEMP 'upgrade'
           New-Item -ItemType Directory -Force "$old\src" | Out-Null
-          cmd /c "git show 22c5996:AutoRun.ps1 > `"$old\AutoRun.ps1`""
+          cmd /c "git show v1.0.0:AutoRun.ps1 > `"$old\AutoRun.ps1`""
           if ($LASTEXITCODE -ne 0) { throw 'Could not read the v1 script' }
           $text = [IO.File]::ReadAllText("$old\AutoRun.ps1")
           $text = $text.Replace("`$StartKey = 'F10'", "`$StartKey = `"F9`"").Replace('$Sound    = $false', '$Sound    = $true')
@@ -105,7 +105,7 @@ jobs:
 
       - name: Screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
@@ -121,7 +121,7 @@ jobs:
           tar.exe -a -c -f AutoRunW-Setup.zip -C $stage Install-AutoRunW.bat Install-AutoRunW.ps1 AutoRun.ps1 AutoRunW.ico README.md LICENSE src
           if ($LASTEXITCODE -ne 0) { throw 'Could not create the zip' }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: AutoRunW-Setup
           path: AutoRunW-Setup.zip
